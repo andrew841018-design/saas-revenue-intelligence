@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SaaS Revenue Intelligence Platform — 設計文件 v0.2</title>
+<style>
+:root {
+  --bg: #f7f8fa;
+  --panel: #ffffff;
+  --ink: #1f2933;
+  --muted: #5f6b7a;
+  --line: #e2e6ec;
+  --accent: #2f5bd3;
+  --accent-soft: #e8eefc;
+  --warn: #b4441c;
+  --warn-soft: #fdeee7;
+  --ok: #1f7a4d;
+  --ok-soft: #e5f4ec;
+  --code: #f1f3f6;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.65;
+  font-size: 15px;
+}
+nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 260px;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  padding: 20px 14px 40px;
+}
+nav .brand { font-weight: 700; font-size: 15px; margin: 0 6px 4px; }
+nav .sub { color: var(--muted); font-size: 12px; margin: 0 6px 16px; }
+nav a {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 13.5px;
+}
+nav a:hover { background: var(--accent-soft); color: var(--accent); }
+nav .group { color: var(--muted); font-size: 11.5px; letter-spacing: .04em; margin: 14px 8px 4px; }
+main { margin-left: 260px; padding: 32px 48px 80px; max-width: 1180px; }
+header.hero {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 26px 30px;
+  margin-bottom: 28px;
+}
+header.hero h1 { margin: 0 0 6px; font-size: 26px; }
+header.hero p { margin: 4px 0; color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.meta span { background: var(--code); border-radius: 999px; padding: 3px 12px; font-size: 12.5px; }
+section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 22px 30px 26px;
+  margin-bottom: 22px;
+}
+h2 { font-size: 20px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 20px 0 8px; }
+p { margin: 8px 0; }
+ul, ol { margin: 6px 0 10px; padding-left: 22px; }
+li { margin: 3px 0; }
+code {
+  background: var(--code);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+pre {
+  background: var(--code);
+  border-radius: 8px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 13.5px; }
+th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: #f3f5f8; font-weight: 600; }
+.tag { display: inline-block; font-size: 11.5px; border-radius: 4px; padding: 0 6px; font-weight: 600; white-space: nowrap; }
+.tag.decide { background: var(--warn-soft); color: var(--warn); }
+.tag.rec { background: var(--ok-soft); color: var(--ok); }
+.tag.gap { background: var(--accent-soft); color: var(--accent); }
+.note { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.warn { border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #fbfcfd; }
+.card h4 { margin: 0 0 6px; font-size: 14px; }
+.card p, .card li { font-size: 13px; }
+.arch { display: flex; flex-direction: column; align-items: stretch; margin: 14px 0; }
+.layer { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fbfcfd; }
+.layer .title { font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing: .03em; }
+.boxes { display: flex; flex-wrap: wrap; gap: 8px; }
+.box { flex: 1 1 140px; border: 1px solid #c9d3e6; background: var(--panel); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.box b { display: block; font-size: 13.5px; }
+.box small { color: var(--muted); }
+.box.ext { border-style: dashed; }
+.arrow { text-align: center; color: var(--muted); font-size: 13px; padding: 4px 0; }
+.erd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0; }
+.ent { border: 1px solid #c9d3e6; border-radius: 8px; overflow: hidden; font-size: 12.5px; background: var(--panel); }
+.ent .h { background: var(--accent-soft); color: var(--accent); font-weight: 700; padding: 6px 10px; }
+.ent .h.fct { background: var(--warn-soft); color: var(--warn); }
+.ent .h.mart { background: var(--ok-soft); color: var(--ok); }
+.ent ul { list-style: none; margin: 0; padding: 6px 10px 8px; }
+.ent li { margin: 1px 0; }
+.pk { color: var(--warn); font-weight: 700; }
+.fk { color: var(--accent); }
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; font-size: 13px; }
+.state .s { border: 1px solid #c9d3e6; border-radius: 999px; padding: 3px 12px; background: var(--panel); }
+.formula { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; background: var(--code); padding: 2px 6px; border-radius: 4px; }
+.db { border: 2px solid #c9d3e6; border-radius: 10px; padding: 10px 12px; margin: 10px 0; background: #fbfcfd; }
+.db > .t { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.db > .d { color: var(--muted); font-size: 12.5px; margin-bottom: 8px; }
+.schemas { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.sch { border: 1px dashed #b8c4dc; border-radius: 8px; padding: 7px 9px; background: var(--panel); font-size: 12.5px; }
+.sch b { display: block; font-size: 13px; margin-bottom: 2px; }
+.sch .who { color: var(--muted); font-size: 11.5px; margin-bottom: 4px; }
+.sch code { display: inline-block; margin: 1px 0; }
+.flow td:nth-child(n+2) { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+footer { color: var(--muted); font-size: 12.5px; margin-top: 30px; }
+@media (max-width: 900px) {
+  nav { position: static; width: auto; border-right: none; border-bottom: 1px solid var(--line); }
+  main { margin-left: 0; padding: 18px; }
+  .grid2, .erd { grid-template-columns: 1fr; }
+}
+@media print {
+  nav { display: none; }
+  main { margin-left: 0; }
+  section { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand">Revenue Intelligence</div>
+  <div class="sub">設計文件 v0.2 · Discovery 階段</div>
+  <div class="group">開始</div>
+  <a href="#principles">0. 原則與假設</a>
+  <a href="#decisions">1. 決定事項（17 項，已定案）</a>
+  <a href="#trace">2. 需求追溯</a>
+  <a href="#scope">3. 範圍、刪減與成本</a>
+  <div class="group">架構</div>
+  <a href="#architecture">4. 系統架構</a>
+  <a href="#upstream">5. 上游模擬</a>
+  <a href="#ingestion">6. Ingestion</a>
+  <a href="#objects">7. 資料物件全貌與血緣</a>
+  <a href="#dbt">8. dbt 與權限</a>
+  <a href="#airflow">9. Airflow</a>
+  <div class="group">商業與應用</div>
+  <a href="#metrics">10. 指標定義草案</a>
+  <a href="#api">11. Analytics API</a>
+  <a href="#web">12. Web App</a>
+  <div class="group">品質與營運</div>
+  <a href="#quality">13. 測試與資料品質</a>
+  <a href="#faults">14. 故障情境</a>
+  <a href="#monitoring">15. 監控</a>
+  <a href="#cicd">16. CI/CD</a>
+  <a href="#deploy">17. 部署、離線展示、外接硬碟</a>
+  <div class="group">執行</div>
+  <a href="#repo">18. Repo 結構</a>
+  <a href="#workflow">19. 開發流程與關卡</a>
+  <a href="#phases">20. 12 個階段與驗收</a>
+  <a href="#adr">21. ADR 清單</a>
+  <a href="#risks">22. 風險</a>
+  <a href="#spec-issues">23. 規格本身的問題</a>
+</nav>
+
+<main>
+
+<header class="hero">
+  <h1>SaaS Revenue Intelligence Platform</h1>
+  <p>Revenue Intelligence Console — 企業級 Data Engineering 與分析系統的設計提案</p>
+  <p>Discovery 階段的產出：架構、關鍵設計決策與要你拍板的事。你批准後才進入階段 2。欄位層級的細節在 <code>docs/SPEC.md</code>，這份只講設計與取捨。</p>
+  <div class="meta">
+    <span>版本：設計提案 v0.2（依最小可行原則重整）</span>
+    <span>日期：2026-12-31</span>
+    <span>狀態：決定事項已定案；階段 1 收尾中</span>
+  </div>
+</header>
+
+<section id="principles">
+  <h2>0. 原則與假設</h2>
+  <h3>設計原則（你定的）</h3>
+  <table>
+    <tr><th>原則</th><th>在這份設計裡的意思</th></tr>
+    <tr><td><b>最小可行</b>：任何設計，能沒有就沒有</td><td>規格「建議」但沒有頁面或指標用到的東西不建（見第 3 節刪減表）；每張表、每個欄位都要說得出誰用它</td></tr>
+    <tr><td><b>能交給 Airflow、dbt 的就交給它們</b></td><td>重試、退避、排程、重跑、backfill、watermark、執行紀錄、失敗通知交給 Airflow；權限、資料品質、隔離區、新鮮度、欄位描述交給 dbt。自己寫的程式只剩「打 API、寫檔、寫 bronze」和商業邏輯</td></tr>
+    <tr><td><b>全部免費</b></td><td>只用開源與免費方案，不用付費 API、雲端服務、付費授權（第 3 節）</td></tr>
+    <tr><td><b>至少能離線展示</b></td><td>兩層：HTML 快照（不用 Docker）＋ Docker Compose 完整版（第 17 節）</td></tr>
+    <tr><td><b>檔案盡量放外接硬碟</b></td><td>資料、映像、打包檔、快照、快取放 <code>/Volumes/WD_BLACK/saas-revenue-intelligence/</code>；程式在 <code>Data_engineer/</code> 和 YouBike 並列（第 17 節）</td></tr>
+    <tr><td><b>權限用 dbt 的規則控制</b></td><td>warehouse 裡的授權全部寫在 dbt 設定（<code>grants</code>＋<code>on-run-end</code>），不散落在 SQL 腳本（第 8 節）</td></tr>
+    <tr><td><b>不用 print，一律 log</b></td><td>Python 用 <code>logging</code>，前端不用 <code>console.log</code>；CI 用 lint 規則擋（ruff <code>T20</code>、ESLint <code>no-console</code>）</td></tr>
+    <tr><td><b>每個環節審過才推進</b></td><td>每個階段一個 branch、一個 PR；你審過、合併，才開始下一階段（第 19 節）</td></tr>
+    <tr><td><b>Spec 跟著程式走</b></td><td><code>docs/SPEC.md</code> 寫到欄位層級；改 schema、API、DAG、設定的 PR 必須同時改 SPEC，否則不合併</td></tr>
+  </table>
+  <h3>假設</h3>
+  <ul>
+    <li>「第二個 worktree，和 YouBike 並列」＝ 獨立的 GitHub repo，本機在 <code>Data_engineer/saas-revenue-intelligence/</code>（這份文件已在它的 <code>docs/</code>）。</li>
+    <li>全部在你的 Mac 本機用 Docker Compose 跑，不上雲。資料全是合成資料，email 用 <code>@example.test</code>。</li>
+    <li>技術版本開工時用官方文件確認相容性並鎖定；這份文件不寫版本號。</li>
+  </ul>
+</section>
+
+<section id="decisions">
+  <h2>1. 決定事項（17 項，已定案）</h2>
+  <p>2026-12-31 你確認：除了已經提過意見的地方，其餘照建議。所以下表的建議就是定案。標 <span class="tag gap">v0.2</span> 的是這版因你的新要求才加入或改動的項目，有意見再說。</p>
+  <table>
+    <tr><th>#</th><th>問題</th><th>建議</th><th>理由／替代</th></tr>
+    <tr><td>Q1 <span class="tag gap">v0.2</span></td><td>GitHub repo 公開或私有</td><td><span class="tag rec">建議</span> public</td><td>免費方案下，public repo 的 Actions 不限分鐘，而且才能設 branch protection（強制 PR＋CI 綠燈才能合併）。資料全是合成的，沒有秘密進 git。替代：private（Actions 有每月額度，main 無法強制保護，只能靠約定）。</td></tr>
+    <tr><td>Q2 <span class="tag gap">v0.2</span></td><td>實作與 commit 的流程</td><td><span class="tag rec">建議</span> Claude 在階段 branch 上實作並 commit、開 PR；你審 PR、合併；main 只能經你合併</td><td>最接近公司流程：你在 GitHub 上逐檔看 diff、留 comment，CI 結果附在 PR 上；合併＝這個階段核准。替代：Claude 只改工作區、不 commit，你本機審完說可以，Claude 才 commit、開 PR，你再合併（多一輪，但 commit 前就經你許可）。詳見第 19 節。</td></tr>
+    <tr><td>Q3</td><td>MinIO</td><td><span class="tag rec">建議</span> 照規格保留，只做一件事：存每頁原始回應</td><td>規格明定要 MinIO。用途只有一個：bronze 有問題時可從原始檔重放，不必再打上游。</td></tr>
+    <tr><td>Q4</td><td>報表時區</td><td><span class="tag rec">建議</span> UTC</td><td>月份邊界單純。替代：Asia/Taipei。</td></tr>
+    <tr><td>Q5</td><td>年繳價格</td><td><span class="tag rec">建議</span> 年繳 = 月費 × 10</td><td>年繳 MRR = 年繳價 ÷ 12（Pro 年繳 $490 → MRR $40.83）。</td></tr>
+    <tr><td>Q6</td><td>付款失敗的寬限期算不算 MRR</td><td><span class="tag rec">建議</span> 算，直到確定取消</td><td>規格要求區分寬限期與實際終止；寬限期內仍算付費中，避免 MRR 跳上跳下。</td></tr>
+    <tr><td>Q7 <span class="tag gap">v0.2</span></td><td>方案變更何時生效</td><td><span class="tag rec">建議</span> 下一個計費週期開始時生效，不做按比例計費</td><td>最小可行：不必產生 proration 差額扣款；升降級一樣會在下個月底反映成 Expansion／Contraction。</td></tr>
+    <tr><td>Q8</td><td>Refund Rate 的分母</td><td><span class="tag rec">建議</span> 按原始付款月歸屬</td><td>規格：「退款金額 / 對應原始付款金額」。晚到的退款會改動過去月份，頁面註明。</td></tr>
+    <tr><td>Q9</td><td>LTV</td><td><span class="tag rec">建議</span> 客戶至今淨收款（成功付款 − 退款）</td><td>可驗證、可對帳；不做預測型。</td></tr>
+    <tr><td>Q10</td><td>Dashboard 的 Revenue Growth</td><td><span class="tag rec">建議</span> MRR 月成長率</td><td>規格「當期收入與前期比較」未指明；收款金額按月放在 Payments 頁。</td></tr>
+    <tr><td>Q11</td><td>訂閱變更紀錄端點</td><td><span class="tag rec">建議</span> 加 <code>GET /subscription-events</code>，pipeline 只擷取它</td><td><span class="tag gap">規格缺口</span> 只拉目前狀態算不出歷史 MRR。變更紀錄每筆都帶「變更後的完整狀態」，目前狀態可由它推得，所以 <code>/subscriptions</code> 照規格提供但 pipeline 不擷取。</td></tr>
+    <tr><td>Q12</td><td>退款的表示方式</td><td><span class="tag rec">建議</span> 退款是獨立一筆交易，帶 <code>original_payment_id</code></td><td><span class="tag gap">規格缺口</span> 規格要求退款能回溯原始付款，但沒有對應欄位。</td></tr>
+    <tr><td>Q13</td><td>資料量與時間</td><td><span class="tag rec">建議</span> 歷史 24 個月；規格數量當下限；產品事件只生成最近 90 天；之後和真實時間 1:1 持續產生</td><td>24 個月才有 cohort 與流失趨勢；產品事件攤 24 個月每人只有約 20 筆，活躍度比較沒意義。</td></tr>
+    <tr><td>Q14 <span class="tag gap">v0.2</span></td><td>失敗通知</td><td><span class="tag rec">建議</span> 不接外部通訊；失敗顯示在 Airflow UI 與網站 Pipeline 頁頂端的紅色橫幅</td><td>離線展示也能看到；不必管 SMTP 或 webhook 秘密。</td></tr>
+    <tr><td>Q15</td><td>登入</td><td><span class="tag rec">建議</span> 不做，所有服務只綁 127.0.0.1</td><td>規格非目標含會員系統。</td></tr>
+    <tr><td>Q16 <span class="tag gap">v0.2</span></td><td>批准規格沒點名的工具</td><td><span class="tag rec">建議</span> 批准下表</td><td>規格說額外技術要先批准。</td></tr>
+    <tr><td>Q17</td><td>HTML 快照的形式</td><td><span class="tag rec">建議</span> 單一 HTML 檔，資料以 JSON 內嵌，雙擊即開</td><td>需要一個把 JS／CSS 內嵌成單檔的打包步驟，到階段 9 再確認工具請你批准。替代：靜態資料夾，用 macOS 內建 <code>python3 -m http.server</code> 開。</td></tr>
+  </table>
+  <h3>Q16：額外工具（全部免費、開源）</h3>
+  <table>
+    <tr><th>工具</th><th>用途</th><th>沒有它的話</th></tr>
+    <tr><td>Recharts</td><td>前端圖表（shadcn/ui 的 chart 元件就是包它）</td><td>自己畫 SVG</td></tr>
+    <tr><td>Alembic</td><td>bronze 表的 migration（規格要求 Database Migration；silver、gold 由 dbt 管）</td><td>手寫 SQL 腳本與版本紀錄</td></tr>
+    <tr><td>ruff、mypy、ESLint、tsc</td><td>CI 的 Lint 與 Type Check；也擋 print／console</td><td>CI 沒工具</td></tr>
+    <tr><td>Playwright</td><td>E2E：從瀏覽器確認網站看到新數字</td><td>規格的 E2E 第 6 步驗不了</td></tr>
+    <tr><td>psycopg、httpx</td><td>backend 與 ingestion 連資料庫、打 HTTP（不用 ORM）</td><td>—（最小依賴）</td></tr>
+    <tr><td>prometheus-client、postgres_exporter</td><td>給 Prometheus 抓 backend 與資料庫指標</td><td>Prometheus 沒東西可抓</td></tr>
+  </table>
+</section>
+
+<section id="trace">
+  <h2>2. 需求追溯</h2>
+  <p>每個商業問題一路追到模型、API、頁面；追不到的就是漏了，追不到需求的模型就不建。</p>
+  <table>
+    <tr><th>商業問題</th><th>指標</th><th>Gold 模型</th><th>API</th><th>頁面</th></tr>
+    <tr><td>目前 MRR、ARR？</td><td>MRR、ARR</td><td><code>mart_monthly_revenue</code></td><td><code>/overview</code></td><td>Dashboard</td></tr>
+    <tr><td>每月收入成長率？</td><td>MRR 成長率、月收款</td><td><code>mart_monthly_revenue</code></td><td><code>/revenue</code></td><td>Dashboard、Payments</td></tr>
+    <tr><td>客戶流失率？</td><td>Customer Churn Rate、Churned MRR</td><td><code>mart_monthly_revenue</code></td><td><code>/churn</code></td><td>Dashboard、Customers</td></tr>
+    <tr><td>新客戶帶來多少收入？</td><td>New MRR</td><td><code>mart_monthly_revenue</code></td><td><code>/revenue</code></td><td>Dashboard（MRR Breakdown）</td></tr>
+    <tr><td>付款失敗與退款的影響？</td><td>Payment Success Rate、Refund Rate、失敗金額</td><td><code>mart_monthly_revenue</code>、<code>fct_payments</code></td><td><code>/payments</code></td><td>Payments</td></tr>
+    <tr><td>哪些客戶活躍度下降？</td><td>近 30 天 vs 前 30 天活躍天數</td><td><code>mart_customer_metrics</code></td><td><code>/customers</code></td><td>Customers</td></tr>
+    <tr><td>各方案營收表現？</td><td>各方案 MRR、訂閱數、流失</td><td><code>mart_plan_performance</code></td><td><code>/plans</code></td><td>Dashboard（Plan Distribution）</td></tr>
+  </table>
+</section>
+
+<section id="scope">
+  <h2>3. 範圍、刪減與成本</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>v1 要做</h4>
+      <ul>
+        <li>4 個 mock 上游＋資料生成器（含故障注入）</li>
+        <li>增量、冪等的 ingestion</li>
+        <li>Bronze／Silver／Gold 與 dbt</li>
+        <li>Airflow 排程、重跑、backfill</li>
+        <li>資料品質與新鮮度</li>
+        <li>FastAPI、Next.js 網站</li>
+        <li>Prometheus＋Grafana、GitHub Actions CI/CD、Docker Compose</li>
+        <li>離線展示兩層</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>v1 不做（規格非目標＋這裡補的）</h4>
+      <ul>
+        <li>真金流、真個資、會員註冊、登入</li>
+        <li>Kubernetes、分散式運算、即時串流、機器學習、多租戶計費</li>
+        <li>多幣別（只有 USD）、折扣碼、試用期、按比例計費</li>
+      </ul>
+    </div>
+  </div>
+  <h3 id="cuts">依最小可行原則刪掉的設計</h3>
+  <table>
+    <tr><th>刪掉</th><th>原本的用途</th><th>改由誰負責</th></tr>
+    <tr><td>自建 <code>ops</code> schema（執行紀錄、watermark、告警、表目錄、品質結果共 8 張表）</td><td>Pipeline 頁、Data 頁、增量起點</td><td>Airflow（DAG／task 執行紀錄、上次成功時間）、dbt（測試結果、新鮮度、欄位描述）、Postgres 系統目錄（筆數、欄位）</td></tr>
+    <tr><td>自寫的 HTTP 重試與退避</td><td>Timeout、5xx、429</td><td>Airflow task 的 <code>retries</code>＋<code>retry_exponential_backoff</code></td></tr>
+    <tr><td>backfill 專用 DAG</td><td>補歷史區間</td><td>Airflow 內建 backfill</td></tr>
+    <tr><td>bronze 隔離表與 schema drift 表</td><td>缺欄位、欄位變動</td><td>dbt 測試（<code>store_failures</code> 自動把不合格的列存成表＝隔離區）</td></tr>
+    <tr><td>Reactivation MRR</td><td>區分回流客戶</td><td>規格的 New MRR 已涵蓋（回流客戶算 New），恆等式照樣成立</td></tr>
+    <tr><td>業務重複扣款的標記</td><td>同一客戶被扣兩次</td><td>不做；只處理規格要求的技術重複（同一 payment_id 重送）</td></tr>
+    <tr><td>按比例計費（proration）</td><td>升降級差額</td><td>方案變更在下一週期生效（Q7）</td></tr>
+    <tr><td>規格建議的 <code>dim_users</code>、<code>dim_plans</code>、<code>dim_date</code>、<code>dim_subscriptions</code>、<code>fct_subscription_events</code></td><td>維度與訂閱事實</td><td>沒有頁面直接讀它們：客戶屬性在 <code>mart_customer_metrics</code>、方案名稱來自 seed、月份序列用 SQL 產生、訂閱狀態在 <code>int_subscription_mrr_monthly</code>。之後若有頁面需要再加</td></tr>
+    <tr><td>每個 mock service 各自的 DB 帳號</td><td>上游之間隔離</td><td>4 個 mock 共用一個帳號（它們只是模擬的上游）</td></tr>
+    <tr><td>4 份 mock service 程式碼</td><td>4 個上游</td><td>一份程式、4 個容器，用環境變數決定扮演哪個服務（仍各自獨立運行）</td></tr>
+    <tr><td>生成器狀態表</td><td>記住模擬到哪</td><td>持續模式和真實時間 1:1，進度＝資料裡最新的時間；亂數以「seed＋日期」決定，可重現</td></tr>
+    <tr><td>Airflow 指標、mock 指標、ingestion 指標</td><td>Grafana</td><td>只監控 backend 與資料庫；pipeline 狀態看 Airflow UI 與 Pipeline 頁</td></tr>
+  </table>
+  <h3 id="cost">成本：全部免費</h3>
+  <table>
+    <tr><th>工具</th><th>用的版本</th><th>注意</th></tr>
+    <tr><td>PostgreSQL、Airflow、dbt Core、FastAPI、Next.js、Tailwind、shadcn/ui、Recharts、Prometheus、Grafana OSS 與第 1 節的工具</td><td>開源版</td><td>不用 dbt Cloud、Grafana Cloud 等付費雲端版</td></tr>
+    <tr><td>MinIO</td><td>開源社群版</td><td>社群版近年的發布方式有變動，開工時先確認拿得到免費的 image 並固定版本；拿不到再提替代方案給你決定</td></tr>
+    <tr><td>Docker Desktop</td><td>個人使用免費</td><td>磁碟已在外接硬碟</td></tr>
+    <tr><td>GitHub、Actions、GitHub Container Registry</td><td>免費帳號</td><td>public repo 的 Actions 與公開映像免費（Q1）</td></tr>
+    <tr><td>LLM、付費 API</td><td>不用</td><td>產品沒有任何付費呼叫</td></tr>
+  </table>
+</section>
+
+<section id="architecture">
+  <h2>4. 系統架構</h2>
+  <div class="arch">
+    <div class="layer">
+      <div class="title">上游（模擬業務，獨立於 pipeline）</div>
+      <div class="boxes">
+        <div class="box"><b>simulator</b><small>產生業務資料：固定 seed、24 個月歷史、之後持續產生</small></div>
+        <div class="box"><b>mock-users</b><small>/users</small></div>
+        <div class="box"><b>mock-subscriptions</b><small>/subscriptions、/subscription-events</small></div>
+        <div class="box"><b>mock-payments</b><small>/payments</small></div>
+        <div class="box"><b>mock-product-events</b><small>/events</small></div>
+      </div>
+    </div>
+    <div class="arrow">↓ 只透過 HTTP</div>
+    <div class="layer">
+      <div class="title">Airflow（排程、重試、重跑、backfill、執行紀錄）</div>
+      <div class="boxes">
+        <div class="box"><b>extract × 4</b><small>ingestion 套件：分頁拉資料 → 寫 MinIO → 寫 bronze</small></div>
+        <div class="box"><b>dbt build</b><small>silver → gold，含測試、授權、欄位描述</small></div>
+        <div class="box"><b>dbt source freshness</b><small>每 15 分鐘</small></div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="layer">
+      <div class="title">儲存</div>
+      <div class="boxes">
+        <div class="box"><b>MinIO</b><small>原始回應（gzip JSONL）</small></div>
+        <div class="box"><b>Postgres · warehouse</b><small>bronze → silver → gold</small></div>
+      </div>
+    </div>
+    <div class="arrow">↓ 唯讀帳號</div>
+    <div class="layer">
+      <div class="title">服務與介面</div>
+      <div class="boxes">
+        <div class="box"><b>backend</b><small>讀 gold；讀 Airflow REST API（執行紀錄）；讀 dbt 產出的結果檔（品質、新鮮度）</small></div>
+        <div class="box"><b>frontend</b><small>只呼叫 backend；快照模式讀內嵌 JSON</small></div>
+        <div class="box ext"><b>瀏覽器</b></div>
+      </div>
+    </div>
+    <div class="arrow">旁路：Prometheus 抓 backend 與 Postgres 指標 → Grafana</div>
+  </div>
+  <h3>邊界規則</h3>
+  <table>
+    <tr><th>誰</th><th>可以連</th><th>不可以連</th></tr>
+    <tr><td>simulator、mock services</td><td>Postgres 的 <code>mocks</code> database</td><td>warehouse、MinIO、Airflow</td></tr>
+    <tr><td>ingestion（在 Airflow 內）</td><td>mock 的 HTTP、MinIO、warehouse.bronze</td><td><code>mocks</code> database</td></tr>
+    <tr><td>dbt（在 Airflow 內）</td><td>warehouse</td><td>mocks</td></tr>
+    <tr><td>backend</td><td>warehouse.gold（唯讀）、Airflow REST API（唯讀帳號）、dbt 結果檔（唯讀掛載）</td><td>bronze、silver、mocks</td></tr>
+    <tr><td>frontend</td><td>backend</td><td>任何資料庫</td></tr>
+  </table>
+</section>
+
+<section id="upstream">
+  <h2>5. 上游模擬</h2>
+  <h3>生成器是模擬引擎，不是亂數產生器</h3>
+  <ul>
+    <li>逐日推進，每天依機率決定：新註冊、開始訂閱、續約扣款、扣款失敗與重試、預約方案變更、預約取消、到期終止、退款、產品事件。</li>
+    <li>直接寫進 <code>mocks</code> database，代表「業務真的發生了」；pipeline 只能透過 API 看到它。</li>
+    <li>固定 seed：同參數同 seed 產出逐筆相同（有測試驗證）。持續模式每分鐘補到「現在」。</li>
+    <li>可調：使用者成長速度、付款成功率、退款率、取消率、方案變更率、事件延遲率、各故障的機率。</li>
+  </ul>
+  <h3>訂閱狀態機</h3>
+  <div class="state"><span class="s">active</span> → 續約扣款失敗 → <span class="s">past_due（每 3 天重試，最多 3 次）</span> → 成功 → <span class="s">active</span></div>
+  <div class="state"><span class="s">past_due</span> → 3 次都失敗 → <span class="s">canceled</span></div>
+  <div class="state"><span class="s">active ＋ cancel_at_period_end</span> → 週期結束 → <span class="s">canceled</span></div>
+  <ul>
+    <li>預約取消期間仍是 <code>active</code>、仍計 MRR，到週期結束才終止。</li>
+    <li>方案或繳費週期變更在下一週期生效（Q7）。</li>
+    <li>同一使用者同時只有一個有效訂閱；流失後再訂閱會開新的 subscription（所以訂閱數多於使用者數）。</li>
+    <li>每個週期開始扣一筆款；取消後不再扣款；退款是獨立一筆，金額不超過原始付款剩餘可退金額。</li>
+  </ul>
+  <h3>Mock API 共通行為</h3>
+  <table>
+    <tr><th>項目</th><th>設計</th></tr>
+    <tr><td>增量查詢</td><td>用上游記錄的時間，不用業務時間：會改的資料（users、payments）用 <code>updated_at</code>；只追加的事件（subscription events、product events）用 <code>received_at</code>。晚到的事件、事後改狀態的付款都撈得到</td></tr>
+    <tr><td>分頁</td><td>cursor：依 (時間, id) 排序，回傳 <code>next_cursor</code>；翻頁時有新資料也不會跳號或重複</td></tr>
+    <tr><td>故障注入</td><td>依環境變數的機率：延遲到逾時、回 429、回 500、同一筆重送、拿掉必要欄位、欄位改名</td></tr>
+    <tr><td>健康檢查</td><td><code>GET /health</code></td></tr>
+  </table>
+</section>
+
+<section id="ingestion">
+  <h2>6. Ingestion</h2>
+  <p>自己寫的只有一個函式：「給來源和時間窗，把資料分頁拉完，寫 MinIO、寫 bronze」。其餘交給 Airflow。</p>
+  <table>
+    <tr><th>規格要求</th><th>誰負責</th><th>做法</th></tr>
+    <tr><td>REST 擷取、分頁</td><td>ingestion</td><td>依 <code>next_cursor</code> 拉到底</td></tr>
+    <tr><td>Incremental、Watermark</td><td>Airflow</td><td>時間窗＝「上次成功執行的資料區間終點 − 2 小時重疊」到「本次資料區間終點」，都從 Airflow 的執行紀錄取得，不另建 watermark 表；第一次執行從頭拉</td></tr>
+    <tr><td>Retry、Exponential Backoff、Rate Limit</td><td>Airflow</td><td>逾時、5xx、429 直接讓 task 失敗，Airflow 以指數退避重試</td></tr>
+    <tr><td>Idempotency</td><td>Postgres 唯一鍵</td><td>bronze 以 (來源 id, 內容雜湊) 為唯一鍵，重複寫入直接略過；MinIO 的檔名由 run id 決定，重跑覆蓋同一檔</td></tr>
+    <tr><td>Logging</td><td>Python logging → Airflow task log</td><td>每頁一行：來源、頁碼、筆數、耗時</td></tr>
+    <tr><td>Error Handling</td><td>Airflow</td><td>重試用完 → task 失敗 → Pipeline 頁橫幅（Q14）</td></tr>
+    <tr><td>Schema 檢查、缺欄位</td><td>dbt</td><td>bronze 只存原樣 JSON；檢查在 dbt 測試（第 13 節）</td></tr>
+  </table>
+</section>
+
+<section id="objects">
+  <h2>7. 資料物件全貌與血緣</h2>
+  <p>由大到小：<b>Postgres 容器 → database → schema → table／view</b>。三個 database 彼此不能互查；同一 database 內用 schema 分層與分權限。dbt 模型的前綴（<code>stg_</code>、<code>int_</code>、<code>fct_</code>、<code>mart_</code>）決定它在哪個 schema。每個欄位的定義在 SPEC。</p>
+  <h3>容器 → database → schema → table</h3>
+  <div class="db">
+    <div class="t">database <code>mocks</code>：上游系統的資料</div>
+    <div class="d">生成器寫、mock services 讀。pipeline 不能直接連。</div>
+    <div class="schemas">
+      <div class="sch"><b>user_service</b><code>users</code></div>
+      <div class="sch"><b>subscription_service</b><code>subscriptions</code><br><code>subscription_events</code></div>
+      <div class="sch"><b>payment_service</b><code>payments</code></div>
+      <div class="sch"><b>product_event_service</b><code>product_events</code></div>
+    </div>
+  </div>
+  <div class="db">
+    <div class="t">database <code>warehouse</code>：資料倉儲（由左到右是資料流向）</div>
+    <div class="schemas">
+      <div class="sch"><b>bronze</b><div class="who">ingestion 寫；原樣 JSON、只追加；Alembic 建表</div><code>raw_users</code><br><code>raw_subscription_events</code><br><code>raw_payments</code><br><code>raw_product_events</code></div>
+      <div class="sch"><b>silver</b><div class="who">dbt 寫；清理與中間計算</div><i>stg（view）</i><br><code>stg_users</code><br><code>stg_subscription_events</code><br><code>stg_payments</code><br><code>stg_product_events</code><br><i>int（table）</i><br><code>int_subscription_mrr_monthly</code><br><i>seed</i><br><code>plans</code></div>
+      <div class="sch"><b>gold</b><div class="who">dbt 寫；backend 唯一能讀的 schema</div><i>fct（incremental）</i><br><code>fct_payments</code><br><code>fct_product_events</code><br><i>mart（table）</i><br><code>mart_monthly_revenue</code>（含流失）<br><code>mart_customer_metrics</code><br><code>mart_plan_performance</code><br><code>mart_cohort_retention</code></div>
+      <div class="sch"><b>audit</b><div class="who">dbt 測試自動寫入</div>測試不通過的列（<code>store_failures</code>）：缺欄位的資料＝隔離區、多出或改名的欄位＝schema 變動</div>
+    </div>
+  </div>
+  <div class="db">
+    <div class="t">database <code>airflow</code></div>
+    <div class="d">Airflow 自己的中繼資料（執行紀錄就在這裡），專案程式不直接讀寫，backend 透過 Airflow REST API 取。</div>
+  </div>
+  <div class="db">
+    <div class="t">MinIO bucket <code>raw-landing</code></div>
+    <div class="d"><code>raw-landing/&lt;來源&gt;/&lt;資料日期&gt;/&lt;run_id&gt;/page-0001.jsonl.gz</code>，和 bronze 同一批寫入。</div>
+  </div>
+  <h3>血緣：每個來源怎麼走到網站</h3>
+  <table class="flow">
+    <tr><th>來源</th><th>bronze</th><th>stg</th><th>int</th><th>gold</th><th>網站</th></tr>
+    <tr><td>/users</td><td>raw_users</td><td>stg_users</td><td>—</td><td>mart_customer_metrics、mart_cohort_retention</td><td>Customers</td></tr>
+    <tr><td>/subscription-events</td><td>raw_subscription_events</td><td>stg_subscription_events</td><td>int_subscription_mrr_monthly</td><td>mart_monthly_revenue、mart_plan_performance、mart_customer_metrics、mart_cohort_retention</td><td>Dashboard、Customers</td></tr>
+    <tr><td>/payments</td><td>raw_payments</td><td>stg_payments</td><td>—</td><td>fct_payments → mart_monthly_revenue、mart_customer_metrics</td><td>Payments、Dashboard、Customers</td></tr>
+    <tr><td>/events</td><td>raw_product_events</td><td>stg_product_events</td><td>—</td><td>fct_product_events → mart_customer_metrics</td><td>Customers</td></tr>
+    <tr><td><code>plans.csv</code>（seed）</td><td>—</td><td>plans</td><td>int_subscription_mrr_monthly</td><td>mart_plan_performance</td><td>Dashboard</td></tr>
+  </table>
+  <h3>分層規則</h3>
+  <table>
+    <tr><th>前綴</th><th>schema</th><th>做什麼</th><th>不做什麼</th><th>實體化</th></tr>
+    <tr><td><code>raw_</code></td><td>bronze</td><td>原樣存 API 回應＋擷取時間、批次</td><td>不改值</td><td>table</td></tr>
+    <tr><td><code>stg_</code></td><td>silver</td><td>一來源一個：取欄位、轉型別、轉 UTC、同一 id 取最新一版、排除缺必要欄位的列</td><td>不 join 其他來源、不算指標</td><td>view</td></tr>
+    <tr><td><code>int_</code></td><td>silver</td><td>跨時間的中間結果（每月底每個訂閱的狀態與 MRR）</td><td>不給 backend 讀</td><td>table</td></tr>
+    <tr><td><code>fct_</code></td><td>gold</td><td>一列一筆交易或事件</td><td>不預先彙總</td><td>incremental</td></tr>
+    <tr><td><code>mart_</code></td><td>gold</td><td>回答商業問題的彙總，一張對應一組頁面</td><td>不被其他 mart 引用</td><td>table</td></tr>
+  </table>
+  <p>依賴只能往右：stg 只讀 bronze，int 讀 stg 與 seed，fct 讀 stg，mart 讀 fct、int、stg。</p>
+</section>
+
+<section id="dbt">
+  <h2>8. dbt 與權限</h2>
+  <table>
+    <tr><th>規格要求</th><th>做法</th></tr>
+    <tr><td>Source Definitions</td><td>4 個 bronze 表定義為 source，含 freshness（<code>extracted_at</code>）</td></tr>
+    <tr><td>Staging、Intermediate、Mart</td><td>4 個 stg、1 個 int、2 個 fct、4 個 mart（流失指標和營收同一張，都是一列一個月）</td></tr>
+    <tr><td>Incremental</td><td><code>fct_payments</code>、<code>fct_product_events</code>：依 bronze 的 <code>extracted_at</code> 只處理新進資料，以主鍵合併（付款狀態更新會覆蓋舊版）</td></tr>
+    <tr><td>Data Tests</td><td>見第 13 節</td></tr>
+    <tr><td>Documentation、Lineage</td><td>model 與欄位描述寫在 dbt yml；<code>persist_docs</code> 把描述寫進 Postgres 註解，Data 頁直接讀；<code>dbt docs</code> 提供 lineage 圖</td></tr>
+  </table>
+  <h3>權限：全部由 dbt 設定控制</h3>
+  <ul>
+    <li>帳號只在 Postgres 初始化時建立一次（dbt 不能建帳號）：<code>pipeline</code>（Airflow 用，擁有 bronze、silver、gold）、<code>api_reader</code>（backend 用，預設沒有任何權限）。</li>
+    <li>授權只寫在 <code>dbt_project.yml</code>：gold 資料夾的模型設 <code>grants: {select: [api_reader]}</code>；<code>on-run-end</code> 對 gold 授予 schema 使用權。silver、bronze 沒有任何授權，所以 <code>api_reader</code> 讀不到。</li>
+    <li>每次 <code>dbt build</code> 都會重新套用，權限和模型永遠同步；有測試確認 <code>api_reader</code> 讀得到 gold、讀不到 silver 與 bronze。</li>
+  </ul>
+</section>
+
+<section id="airflow">
+  <h2>9. Airflow</h2>
+  <table>
+    <tr><th>DAG</th><th>排程</th><th>內容</th></tr>
+    <tr><td><code>revenue_pipeline</code></td><td>每小時</td><td>4 個 extract（平行）→ <code>dbt build</code></td></tr>
+    <tr><td><code>freshness_check</code></td><td>每 15 分鐘</td><td><code>dbt source freshness</code>；超過門檻就失敗</td></tr>
+  </table>
+  <table>
+    <tr><th>規格要求</th><th>Airflow 內建做法</th></tr>
+    <tr><td>Scheduling、Task Dependencies</td><td>DAG 排程與 task 依賴</td></tr>
+    <tr><td>Retry</td><td><code>retries=3</code>、<code>retry_exponential_backoff=True</code></td></tr>
+    <tr><td>Catchup</td><td>開啟；停機期間漏掉的區間自動補跑（時間窗以上次成功為起點，所以不會重疊太多）</td></tr>
+    <tr><td>Backfill</td><td>內建 backfill 指定區間</td></tr>
+    <tr><td>Manual Rerun</td><td>UI 清除 task 重跑；冪等所以不會重複寫</td></tr>
+    <tr><td>Task Logging</td><td>Python logging 直接進 task log</td></tr>
+    <tr><td>Failure Notification</td><td>失敗狀態由 backend 透過 REST API 讀出，網站顯示橫幅（Q14）</td></tr>
+  </table>
+  <p>Airflow 用單一容器執行（本機展示足夠），中繼資料放 <code>airflow</code> database。</p>
+</section>
+
+<section id="metrics">
+  <h2>10. 指標定義草案</h2>
+  <p class="warn">規格第 7 節要求先由你審過才能實作。已確認（2026-12-31）。欄位層級的定義在 SPEC §8.5；<code>METRIC_DEFINITIONS.md</code> 在階段 5 和手算範例（同時是 dbt unit test 的資料）一起寫，避免兩份定義。</p>
+  <h3>共通定義</h3>
+  <ul>
+    <li><b>月底快照</b>：該月最後一刻（UTC）的狀態。<b>當月</b>（未結）：以最新資料時間為截止的快照，網站標「未結算」；「目前 MRR」就用它。</li>
+    <li><b>付費中訂閱</b>：快照當下狀態為 <code>active</code> 或 <code>past_due</code>（Q6）。</li>
+    <li><b>客戶</b>：快照當下有付費中訂閱的 user（同時只有一個訂閱，不會重複計算）。</li>
+    <li><b>訂閱的標準化月費</b>：月繳 = 月費；年繳 = 年繳價 ÷ 12（Q5）。</li>
+  </ul>
+  <table>
+    <tr><th>指標</th><th>定義</th><th>邊界情境</th></tr>
+    <tr><td>MRR</td><td><span class="formula">Σ 付費中訂閱的標準化月費</span></td><td>不等於當月收款</td></tr>
+    <tr><td>ARR</td><td><span class="formula">MRR × 12</span></td><td>不是會計年度營收</td></tr>
+    <tr><td>New MRR</td><td>上月底不是客戶、本月底是客戶者的本月底 MRR（含回流客戶）</td><td>同月內訂閱又取消者，兩個快照都看不到，不計</td></tr>
+    <tr><td>Expansion MRR</td><td>上月底與本月底都是客戶，且 MRR 增加者的增加量</td><td>月繳改年繳同方案會降 MRR（年繳折扣），算 Contraction</td></tr>
+    <tr><td>Contraction MRR</td><td>同上，MRR 減少者的減少量</td><td></td></tr>
+    <tr><td>Churned MRR</td><td>上月底是客戶、本月底不是者的上月底 MRR</td><td>預約取消在週期結束的那個月才算</td></tr>
+    <tr><td>恆等式</td><td colspan="2"><span class="formula">本月底 MRR = 上月底 MRR + New + Expansion − Contraction − Churned</span>（每月成立，寫成 dbt 測試）</td></tr>
+    <tr><td>Net Revenue Growth</td><td><span class="formula">(本月底 MRR − 上月底 MRR) ÷ 上月底 MRR</span></td><td>Q10</td></tr>
+    <tr><td>Customer Churn Rate</td><td><span class="formula">上月底是客戶、本月底不是的人數 ÷ 上月底客戶數</span></td><td>月中流失又回來不算</td></tr>
+    <tr><td>ARPC</td><td><span class="formula">MRR ÷ 客戶數</span></td><td>客戶數 0 時為空值</td></tr>
+    <tr><td>Payment Success Rate</td><td><span class="formula">成功扣款筆數 ÷（成功＋失敗扣款筆數）</span>，依處理時間歸月</td><td>不含退款與處理中；寬限期的每次重試都算一筆</td></tr>
+    <tr><td>Refund Rate</td><td><span class="formula">該月成功扣款後來被退的金額 ÷ 該月成功扣款金額</span></td><td>按原始付款月（Q8）</td></tr>
+    <tr><td>Total Revenue（收款）</td><td><span class="formula">成功扣款金額 − 成功退款金額</span>，依處理時間歸月</td><td>和 MRR 分開顯示</td></tr>
+    <tr><td>LTV</td><td>客戶至今淨收款</td><td>Q9</td></tr>
+    <tr><td>Cohort Retention</td><td>註冊月分群，第 k 個月底仍是客戶的比例</td><td>分母是該月註冊、且曾成為客戶的人</td></tr>
+  </table>
+</section>
+
+<section id="api">
+  <h2>11. Analytics API</h2>
+  <table>
+    <tr><th>Endpoint</th><th>資料來源</th></tr>
+    <tr><td><code>GET /api/v1/overview</code></td><td>mart_monthly_revenue</td></tr>
+    <tr><td><code>GET /api/v1/revenue</code></td><td>mart_monthly_revenue</td></tr>
+    <tr><td><code>GET /api/v1/customers</code></td><td>mart_customer_metrics</td></tr>
+    <tr><td><code>GET /api/v1/customers/{customer_id}</code></td><td>mart_customer_metrics＋該客戶的 fct_payments</td></tr>
+    <tr><td><code>GET /api/v1/churn</code></td><td>mart_monthly_revenue、mart_cohort_retention</td></tr>
+    <tr><td><code>GET /api/v1/payments</code></td><td>fct_payments（列表）＋mart_monthly_revenue（彙總）</td></tr>
+    <tr><td><code>GET /api/v1/plans</code></td><td>mart_plan_performance</td></tr>
+    <tr><td><code>GET /api/v1/pipeline/runs</code></td><td>Airflow REST API</td></tr>
+    <tr><td><code>GET /api/v1/data-sources</code></td><td>Postgres 系統目錄（表、欄位、筆數、描述）＋dbt 新鮮度結果</td></tr>
+    <tr><td><code>GET /api/v1/data-quality</code></td><td>dbt 最近一次的測試結果檔</td></tr>
+    <tr><td><code>GET /health</code></td><td>資料庫連線</td></tr>
+  </table>
+  <p>分層照規格：<code>api</code>（路由與驗證）→ <code>services</code>（商業邏輯）→ <code>repositories</code>（參數化 SQL）。分頁、篩選、排序、日期範圍、統一錯誤格式、OpenAPI 文件。各 endpoint 的參數與回傳欄位見 SPEC。</p>
+</section>
+
+<section id="web">
+  <h2>12. Web App：Revenue Intelligence Console</h2>
+  <table>
+    <tr><th>頁面</th><th>內容（照規格 8.1–8.5）</th><th>API</th></tr>
+    <tr><td>Dashboard</td><td>MRR、ARR、Total Revenue、Active Customers、Churn Rate、Revenue Growth；月收入趨勢、MRR Breakdown、Plan Distribution；日期範圍</td><td>overview、revenue、plans</td></tr>
+    <tr><td>Customers</td><td>客戶列表（註冊日、方案、狀態、LTV、最後活動）、搜尋篩選、客戶詳細頁、Cohort Retention</td><td>customers、churn</td></tr>
+    <tr><td>Payments</td><td>交易列表、成功率、失敗、退款、月收款、對帳（收款與交易明細加總一致）</td><td>payments</td></tr>
+    <tr><td>Pipeline</td><td>DAG 狀態、Task 狀態、最後執行、耗時、失敗歷史、新鮮度、品質結果；失敗時頁首橫幅</td><td>pipeline/runs、data-quality、data-sources</td></tr>
+    <tr><td>Data</td><td>資料來源、表、schema、筆數、最後更新、新鮮度、描述</td><td>data-sources</td></tr>
+  </table>
+  <ul>
+    <li>左側 sidebar、shadcn/ui、Tailwind；每個區塊有 loading、empty、error 三態；桌機為主、平板可用。</li>
+    <li>資料讀取集中在一個模組：<code>live</code> 呼叫 backend，<code>snapshot</code> 讀內嵌 JSON；頁面元件不知道資料從哪來。快照 JSON 也是從真的 backend 匯出，不是捏造。</li>
+  </ul>
+</section>
+
+<section id="quality">
+  <h2>13. 測試與資料品質</h2>
+  <p class="note">上游已保證的，下游不重複檢查；每個測試都要測到別的測試測不到的行為；不寫只防「假設未來寫法」的測試。</p>
+  <table>
+    <tr><th>層</th><th>內容</th></tr>
+    <tr><td>Unit（pytest）</td><td>生成器狀態機與機率參數、seed 可重現、標準化月費、ingestion 的分頁與時間窗計算、API 參數驗證</td></tr>
+    <tr><td>Integration（pytest＋compose）</td><td>mock API 分頁與故障注入、ingestion 寫 MinIO 與 bronze、重跑冪等、backend 對真資料庫、<code>api_reader</code> 權限</td></tr>
+    <tr><td>Data（dbt）</td><td>主鍵唯一與非空、accepted values、退款必有原始付款且不超額、MRR 恆等式、收款對帳（mart 加總 = fct 加總）、bronze 必要欄位（不合格列存 audit＝隔離區）、bronze 多出或缺少的欄位（schema 變動，warn）、來源新鮮度</td></tr>
+    <tr><td>E2E（Playwright）</td><td>建使用者 → 建訂閱 → 付款 → 跑 pipeline → 網站看到新數字</td></tr>
+    <tr><td>指標正確性</td><td>小而手算得出的固定情境（例如 3 個客戶、3 個月，涵蓋年繳、方案變更、寬限期救回、預約取消、部分退款），每個指標的預期值寫在測試裡</td></tr>
+  </table>
+</section>
+
+<section id="faults">
+  <h2>14. 故障情境</h2>
+  <table>
+    <tr><th>故障</th><th>怎麼製造</th><th>誰處理</th><th>證據</th></tr>
+    <tr><td>API Timeout</td><td>mock 延遲超過逾時</td><td>Airflow 重試</td><td>task log 有重試，最後成功</td></tr>
+    <tr><td>Rate Limit</td><td>mock 回 429</td><td>Airflow 指數退避重試</td><td>同上</td></tr>
+    <tr><td>Duplicate Payment</td><td>mock 重送同一 payment_id</td><td>bronze 唯一鍵＋stg 取最新一版</td><td>fct 主鍵唯一測試通過</td></tr>
+    <tr><td>Missing Fields</td><td>mock 拿掉必要欄位</td><td>stg 排除；dbt 測試把該列存進 audit</td><td>audit 有列、gold 沒有</td></tr>
+    <tr><td>Schema Change</td><td>mock 欄位改名</td><td>dbt 測試（warn）</td><td>Pipeline 頁品質結果出現警告</td></tr>
+    <tr><td>Delayed Events</td><td>事件晚數天才到上游</td><td>以 <code>received_at</code> 擷取＋incremental 依擷取時間</td><td>重算後數字正確</td></tr>
+    <tr><td>Pipeline Failure</td><td>讓某 task 失敗</td><td>Airflow 重跑</td><td>重跑前後 gold 筆數與金額相同</td></tr>
+    <tr><td>Historical Correction</td><td>生成器修改過去的付款</td><td><code>updated_at</code> 變動 → 下一輪自動擷取 → incremental 合併；必要時 Airflow backfill</td><td>受影響月份重算後對帳通過</td></tr>
+    <tr><td>Database Unavailable</td><td>停掉 Postgres 再啟動</td><td>Airflow 重試；backend 回 503</td><td>恢復後下一輪補齊</td></tr>
+    <tr><td>Incorrect Metric</td><td>故意改壞 mart</td><td>恆等式與對帳測試失敗</td><td>dbt 測試結果</td></tr>
+  </table>
+  <p>Data Freshness：<code>freshness_check</code> 每 15 分鐘跑 <code>dbt source freshness</code>，超過門檻 task 失敗並顯示在 Pipeline 頁。</p>
+</section>
+
+<section id="monitoring">
+  <h2>15. 監控</h2>
+  <ul>
+    <li>Prometheus 只抓兩處：backend 的 <code>/metrics</code>（請求數、延遲、錯誤）與 postgres_exporter（連線、資料庫大小）。</li>
+    <li>Grafana 一個 dashboard，資料來源與 dashboard 用設定檔放在 repo（離線可用）。</li>
+    <li>Pipeline 與資料狀態不放 Grafana，看 Airflow UI 與網站 Pipeline／Data 頁。</li>
+  </ul>
+</section>
+
+<section id="cicd">
+  <h2>16. CI/CD（GitHub Actions）</h2>
+  <h3>CI：每個 PR 都跑，全綠才能合併</h3>
+  <ol>
+    <li>Lint：ruff（含禁止 print）、ESLint（含禁止 console）</li>
+    <li>Type Check：mypy、tsc</li>
+    <li>Unit Tests</li>
+    <li>Integration Tests：在 CI 啟動 Postgres、MinIO、mock services</li>
+    <li>dbt Tests：小規模固定 seed 生成資料 → <code>dbt build</code></li>
+    <li>Build Docker Images</li>
+    <li>SPEC 檢查：PR 改到 schema、API、DAG、設定，卻沒改 <code>docs/SPEC.md</code> 就失敗</li>
+  </ol>
+  <h3>CD：合併到 main 之後</h3>
+  <ol>
+    <li>建置所有映像，以 commit 編號標版本，推到 GitHub Container Registry（免費）</li>
+    <li>本機 <code>make deploy</code> 拉指定版本的映像並重啟（本機是唯一的部署目標）</li>
+    <li>打 tag 時另產生 GitHub Release，附上 HTML 快照</li>
+  </ol>
+  <p>branch protection（Q1 選 public 才有）：main 只能經 PR 合併，CI 全綠、你核准才能合併。</p>
+</section>
+
+<section id="deploy">
+  <h2>17. 部署、離線展示、外接硬碟</h2>
+  <h3>本機部署</h3>
+  <table>
+    <tr><th>項目</th><th>設計</th></tr>
+    <tr><td>一鍵啟動</td><td><code>make up</code>；compose profiles：<code>core</code>（postgres、minio、mocks、simulator、backend、frontend）、<code>pipeline</code>（airflow）、<code>monitoring</code>（prometheus、grafana、postgres_exporter）</td></tr>
+    <tr><td>Health check</td><td>每個服務都有；依賴健康才啟動下一層</td></tr>
+    <tr><td>設定</td><td><code>.env</code>（不進 git）＋<code>.env.example</code></td></tr>
+    <tr><td>Migration</td><td>Alembic 管 bronze；silver、gold 由 dbt 管；mocks 由生成器建表</td></tr>
+    <tr><td>Persistent volume</td><td>Postgres、MinIO、Grafana、Prometheus，全在外接硬碟</td></tr>
+    <tr><td>備份與還原</td><td><code>make backup</code>／<code>make restore</code>：<code>pg_dump</code>＋MinIO 鏡像，RUNBOOK 寫步驟並實際演練一次</td></tr>
+    <tr><td>連接埠</td><td>全部綁 127.0.0.1，用 5 萬號段避開 YouBike（實際號碼見 SPEC）</td></tr>
+  </table>
+  <h3 id="memory">記憶體預算</h3>
+  <p>這台 Mac 有 32 GB，Docker Desktop 分到約 11.7 GB。整套估計約 4.5 GB，單獨跑綽綽有餘；風險在 Airflow 吃太多，或和其他專案的容器同時跑時總量逼近上限。</p>
+  <p>2026-12-31 定案：採用下面三項（每個容器設上限、只開需要的 profile、壓低 Airflow 與資料庫）；不做「啟動前檢查其他專案的容器」。</p>
+  <table>
+    <tr><th>服務</th><th>上限（compose <code>mem_limit</code>）</th><th>怎麼壓</th></tr>
+    <tr><td>Airflow（單一容器）</td><td>2 GB</td><td>最大的一塊：用單一容器模式、LocalExecutor、同時最多 4 個 task；不跑範例 DAG</td></tr>
+    <tr><td>Postgres（3 個 database）</td><td>768 MB</td><td>調小 <code>shared_buffers</code>、<code>max_connections</code></td></tr>
+    <tr><td>MinIO</td><td>256 MB</td><td>單節點</td></tr>
+    <tr><td>4 個 mock service</td><td>各 128 MB</td><td>單一 worker</td></tr>
+    <tr><td>simulator</td><td>256 MB</td><td>分批寫入，不一次載入全部資料</td></tr>
+    <tr><td>backend</td><td>256 MB</td><td>單一 worker</td></tr>
+    <tr><td>frontend</td><td>256 MB</td><td>compose 裡跑 production build；開發時的 dev server 在本機跑，不進 compose</td></tr>
+    <tr><td>Prometheus、Grafana、postgres_exporter</td><td>256＋256＋64 MB</td><td>只在 <code>monitoring</code> profile；保留天數設短</td></tr>
+  </table>
+  <ul>
+    <li><b>只開需要的 profile</b>：平常開發只開 <code>core</code>；做 pipeline 時加 <code>pipeline</code>；只有階段 10–12 與展示時才開 <code>monitoring</code>。</li>
+    <li>上限寫在 compose，單一服務失控只會自己被重啟，不會拖垮整台 Docker；Docker Desktop 的 11.7 GB 不用改。</li>
+    <li>只要展示的話，HTML 快照完全不需要 Docker。</li>
+  </ul>
+  <h3 id="offline">離線展示（兩層）</h3>
+  <h4>第一層：HTML 快照（至少要能展示）</h4>
+  <table>
+    <tr><th>項目</th><th>設計</th></tr>
+    <tr><td>產生</td><td><code>make snapshot</code>：完整版跑著時呼叫 backend 每個 endpoint 匯出 JSON，連同前端 build 成靜態網站</td></tr>
+    <tr><td>快取哪些資料</td><td>Dashboard 全部（24 個月）；Customers 的 cohort、活躍度下降清單、前 200 位客戶與其中 20 位詳細頁；Payments 月彙總與最近 500 筆；Pipeline 最近 50 次執行與品質結果；Data 頁全部</td></tr>
+    <tr><td>能操作</td><td>切頁、已快取月份內的日期範圍、已快取筆數內的排序與搜尋、圖表互動</td></tr>
+    <tr><td>做不到</td><td>資料不會更新、查不到沒快取的客戶、不能觸發 pipeline；頁首常駐「快照資料，產生於 <i>時間</i>」</td></tr>
+    <tr><td>大小</td><td>5 MB 以內</td></tr>
+    <tr><td>位置</td><td>外接硬碟 <code>snapshots/</code>；另放一份在 repo 的 <code>docs/demo/</code></td></tr>
+  </table>
+  <h4>第二層：Docker Compose 完整版</h4>
+  <table>
+    <tr><th>會用到網路的地方</th><th>離線做法</th></tr>
+    <tr><td>映像與套件</td><td>有網路時先 build；<code>make offline-bundle</code> 用 <code>docker save</code> 打包，換電腦 <code>docker load</code></td></tr>
+    <tr><td>字型、圖示、圖表套件</td><td>不用 CDN；不用 <code>next/font/google</code>（build 時要連網）；全部隨前端打包</td></tr>
+    <tr><td>Grafana</td><td>不裝需下載的外掛；設定檔放 repo</td></tr>
+    <tr><td>首次啟動</td><td><code>make demo</code>：固定 seed 生成 24 個月 → 跑一次 pipeline → 之後持續更新</td></tr>
+  </table>
+  <p>驗收：關 Wi-Fi，① 打開 HTML 快照逐頁操作；② 從 <code>docker compose down -v</code> 的乾淨狀態跑 <code>make demo</code>，逐頁操作並觸發一次故障演練。</p>
+  <h3 id="storage">檔案放哪</h3>
+  <table>
+    <tr><th>檔案</th><th>位置</th></tr>
+    <tr><td>程式、文件、設定（進 git）</td><td><code>~/Desktop/project/Data_engineer/saas-revenue-intelligence/</code></td></tr>
+    <tr><td>Postgres、MinIO、Grafana、Prometheus 資料</td><td><code>/Volumes/WD_BLACK/saas-revenue-intelligence/data/</code>（<code>.env</code> 的 <code>DATA_ROOT</code>）</td></tr>
+    <tr><td>Docker 映像與容器</td><td>Docker Desktop 磁碟已在 <code>/Volumes/WD_BLACK/docker_desktop/</code></td></tr>
+    <tr><td>離線打包、快照、備份</td><td><code>/Volumes/WD_BLACK/saas-revenue-intelligence/</code> 底下的 <code>offline-bundle/</code>、<code>snapshots/</code>、<code>backups/</code></td></tr>
+    <tr><td>pip／uv、npm 快取；本機 venv 與 node_modules</td><td>外接硬碟（沿用 <code>/Volumes/WD_BLACK/uv-cache/</code>）</td></tr>
+  </table>
+  <p><code>make up</code> 先檢查外接硬碟有沒有掛上、空間夠不夠；沒有就停下並說明，不會默默寫到內建碟。</p>
+</section>
+
+<section id="repo">
+  <h2>18. Repo 結構</h2>
+  <pre>saas-revenue-intelligence/
+├── frontend/              # Next.js（app、components、lib、tests）
+├── backend/               # FastAPI（app/api、services、repositories、schemas；tests）
+├── mock-services/         # 一份程式，4 個容器（SERVICE 環境變數）
+├── simulator/             # 資料生成器（規格的 data-generator）
+├── ingestion/             # extract 函式＋bronze migration（Alembic）
+├── dbt/                   # models（staging、intermediate、marts）、tests、macros、seeds
+├── airflow/dags/          # revenue_pipeline.py、freshness_check.py
+├── infrastructure/        # docker、monitoring（prometheus、grafana 設定）、scripts
+├── docs/                  # DESIGN.html、SPEC.md、PRD、ARCHITECTURE、METRIC_DEFINITIONS、ADR、RUNBOOK、DEPLOYMENT、demo/
+├── .github/workflows/     # ci.yml、cd.yml
+├── docker-compose.yml
+├── Makefile
+├── .env.example
+├── CLAUDE.md              # 本專案給 Claude Code 的規則
+└── README.md</pre>
+  <p>和規格的差異：<code>data-generator/</code> 改名 <code>simulator/</code>；mock services 合成一份程式；Data Dictionary 併入 SPEC（欄位定義只寫一份）。</p>
+</section>
+
+<section id="workflow">
+  <h2>19. 開發流程與關卡</h2>
+  <p>用 Claude Code 內建流程，<b>不派審查席、不辯論</b>；以更嚴的測試取代（全域規則 §3）。每個階段是一道關卡：<b>你審過才推進</b>。</p>
+  <h3>每個階段的流程（照 Q2 建議）</h3>
+  <ol>
+    <li><b>計畫</b>：Claude 在 plan mode 提出這個階段要動的檔、設計決策、測試情境清單、驗收方式。<b>你批准計畫</b>。</li>
+    <li><b>實作</b>：在 <code>phase-N-名稱</code> branch 上做；先寫會失敗的測試再實作；同步更新 SPEC。每個 commit 都是一個完成到某種程度、測試通過的進度（例如一個元件、一組端點），不提交半成品或零碎修改。</li>
+    <li><b>自我驗證</b>：整套測試、lint、型別檢查、這個階段的驗收證據（實際指令與輸出）。</li>
+    <li><b>開 PR</b>：描述寫這個階段做了什麼、驗收證據、SPEC 改了哪些、你要特別看的地方。CI 自動跑。</li>
+    <li><b>你審 PR</b>：在 GitHub 看 diff、留 comment；Claude 依 comment 修改、再推到同一個 branch。</li>
+    <li><b>你合併</b>＝這個階段核准。Claude 不會自己合併，也不會在合併前開始下一階段。</li>
+  </ol>
+  <p>若你選 Q2 的替代方案：第 2–3 步只改工作區、不 commit；你在本機看完說可以，Claude 才 commit、推送、開 PR，CI 綠燈後你合併。</p>
+  <h3>貫穿所有階段的規則（寫進 repo 的 <code>CLAUDE.md</code>）</h3>
+  <ul>
+    <li>最小可行；能交給 Airflow、dbt 的就交；只用免費工具；檔案放外接硬碟。</li>
+    <li>不用 print，一律 logging（lint 擋）。</li>
+    <li>權限只寫在 dbt 設定。</li>
+    <li>改 schema、API、DAG、設定時，同一個 PR 更新 SPEC。</li>
+  </ul>
+</section>
+
+<section id="phases">
+  <h2>20. 12 個階段與驗收</h2>
+  <table>
+    <tr><th>#</th><th>階段</th><th>交付</th><th>驗收證據（PR 裡附）</th></tr>
+    <tr><td>1</td><td>Discovery</td><td>本文件、SPEC v0.1、repo 與專案規則</td><td>第 1 節 17 項與第 10 節指標定義已確認（2026-12-31）；階段 1 的 PR 合併</td></tr>
+    <tr><td>2</td><td>Mock Services</td><td>simulator＋4 個 mock</td><td>各 <code>/health</code> 正常；同 seed 兩次產出相同；資料量不低於規格初始目標；關聯完整</td></tr>
+    <tr><td>3</td><td>Ingestion</td><td>extract 函式、bronze migration</td><td>連跑兩次 bronze 筆數不變；故障注入下靠重試完成</td></tr>
+    <tr><td>4</td><td>Warehouse</td><td>bronze／silver／gold、帳號與 dbt 授權</td><td>從空庫建起；<code>api_reader</code> 讀不到 silver、bronze</td></tr>
+    <tr><td>5</td><td>Transformation</td><td>dbt 全部模型、METRIC_DEFINITIONS.md</td><td>手算情境的指標測試、恆等式、對帳全過</td></tr>
+    <tr><td>6</td><td>Orchestration</td><td>2 個 DAG</td><td>排程自動跑；重跑結果相同；backfill 指定區間可重建</td></tr>
+    <tr><td>7</td><td>Quality</td><td>dbt 品質與新鮮度測試</td><td>第 14 節每個故障都被偵測到</td></tr>
+    <tr><td>8</td><td>Backend</td><td>11 個 endpoint</td><td>API 測試對真資料庫；數字和 gold 查詢一致</td></tr>
+    <tr><td>9</td><td>Frontend</td><td>5 個頁面＋HTML 快照</td><td>Playwright 走過每頁、三態可見；快照斷網可開，數字和 live 一致</td></tr>
+    <tr><td>10</td><td>Deployment</td><td>CI/CD、compose</td><td>乾淨環境 <code>make up</code> 一次起來；CI 全綠；CD 推出映像；斷網 <code>make demo</code> 起得來</td></tr>
+    <tr><td>11</td><td>Production Simulation</td><td>故障演練報告</td><td>10 種故障逐一演練，附 log 與前後數字</td></tr>
+    <tr><td>12</td><td>Handover</td><td>RUNBOOK、DEPLOYMENT、README</td><td>照文件從零部署成功；備份還原演練成功；斷網完整展示一次</td></tr>
+  </table>
+</section>
+
+<section id="adr">
+  <h2>21. ADR 清單（批准後各寫一份）</h2>
+  <table>
+    <tr><th>#</th><th>決策</th><th>捨棄的選項</th></tr>
+    <tr><td>001</td><td>獨立 public repo，和 YouBike 同層</td><td>同 repo 的 worktree；private repo</td></tr>
+    <tr><td>002</td><td>一個 Postgres、三個 database</td><td>每個服務一個 Postgres</td></tr>
+    <tr><td>003</td><td>重試、watermark、backfill、執行紀錄交給 Airflow</td><td>自寫重試、watermark 表、ops 表</td></tr>
+    <tr><td>004</td><td>品質、隔離、新鮮度、權限、欄位描述交給 dbt</td><td>自寫檢查程式與 SQL 授權腳本</td></tr>
+    <tr><td>005</td><td>訂閱歷史由變更紀錄重建</td><td>dbt snapshot 輪詢目前狀態</td></tr>
+    <tr><td>006</td><td>cursor 分頁＋上游記錄時間＋內容雜湊冪等</td><td>offset 分頁；業務時間</td></tr>
+    <tr><td>007</td><td>不建規格建議的 dim 與 fct_subscription_events</td><td>照建議全建</td></tr>
+    <tr><td>008</td><td>一份 mock 程式、4 個容器</td><td>4 份程式</td></tr>
+    <tr><td>009</td><td>離線兩層：HTML 快照＋compose</td><td>只有 compose</td></tr>
+  </table>
+</section>
+
+<section id="risks">
+  <h2>22. 風險</h2>
+  <table>
+    <tr><th>風險</th><th>影響</th><th>緩解</th></tr>
+    <tr><td>Mac 記憶體不夠</td><td>全部容器一起跑，或和 YouBike 同時跑</td><td>見第 17 節「記憶體預算」</td></tr>
+    <tr><td>外接硬碟沒掛上或滿了</td><td>服務起不來或寫錯地方</td><td><code>make up</code> 先檢查；路徑都從 <code>DATA_ROOT</code> 來</td></tr>
+    <tr><td>Airflow 版本差異（時間窗取用的執行紀錄欄位）</td><td>增量起點算錯</td><td>階段 3 先用官方文件確認，並以測試固定行為</td></tr>
+    <tr><td>MinIO 免費 image 取得方式</td><td>規格要求的元件拿不到</td><td>開工先確認；不行再提替代給你決定</td></tr>
+    <tr><td>指標定義實作時才發現矛盾</td><td>重做 mart</td><td>手算情境測試先寫；定義先批准</td></tr>
+    <tr><td>某個套件執行時偷偷連網</td><td>離線展示壞掉</td><td>從階段 9 起每階段斷網跑一次</td></tr>
+    <tr><td>SPEC 和程式不同步</td><td>文件失去意義</td><td>CI 的 SPEC 檢查；每個 PR 附 SPEC 變更</td></tr>
+    <tr><td>範圍擴張</td><td>4–6 週做不完</td><td>最小可行原則；新需求先評估值不值得做</td></tr>
+  </table>
+</section>
+
+<section id="spec-issues">
+  <h2>23. 規格本身的問題</h2>
+  <ol>
+    <li><code>GET /api/v1/customers/</code> 應為 <code>GET /api/v1/customers/{customer_id}</code>。</li>
+    <li>訂閱只有目前狀態，算不出歷史 MRR（Q11）。</li>
+    <li>付款沒有指向原始付款的欄位（Q12）；原始付款上的 <code>refunded_at</code> 和退款紀錄重複，不建。</li>
+    <li>增量需要上游的記錄時間：付款缺 <code>updated_at</code>，產品事件與訂閱變更缺 <code>received_at</code>，已補。</li>
+    <li>Net Revenue Growth 沒說是 MRR 還是收款（Q10）。</li>
+    <li>Cohort Retention 在網站有、Gold 建議清單沒有，補 <code>mart_cohort_retention</code>。</li>
+    <li>User 與 Customer 混用：user = 註冊者；customer = 快照當下有付費中訂閱的 user。</li>
+  </ol>
+</section>
+
+<footer>SaaS Revenue Intelligence Platform · 設計提案 v0.2 · 2026-12-31 · 欄位層級細節見 docs/SPEC.md</footer>
+
+</main>
+</body>
+</html>
