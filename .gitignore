@@ -1,0 +1,26 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# node / next
+node_modules/
+.next/
+out/
+playwright-report/
+test-results/
+
+# dbt
+dbt/target/
+dbt/target-freshness/
+dbt/logs/
+dbt/dbt_packages/
+
+# os
+.DS_Store
