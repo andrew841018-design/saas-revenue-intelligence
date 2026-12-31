@@ -1,0 +1,135 @@
+# Local stack. SPEC §13.1 (services, ports, memory), §2 (.env variables).
+# Phase 2 services only; later phases add their own services and profiles.
+name: saas
+
+x-mock-service: &mock-service
+  profiles: [core]
+  image: saas-mock-services:dev
+  # Built once by mock-users; never pulled from a registry (offline).
+  pull_policy: never
+  mem_limit: 128m
+  depends_on:
+    postgres:
+      condition: service_healthy
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 10s
+
+x-mock-env: &mock-env
+  MOCKS_DSN: postgresql://mocks_app:${MOCKS_APP_PASSWORD:?set MOCKS_APP_PASSWORD in .env}@postgres:5432/mocks
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  FAULT_TIMEOUT_RATE: ${FAULT_TIMEOUT_RATE:-0}
+  FAULT_TIMEOUT_SECONDS: ${FAULT_TIMEOUT_SECONDS:-35}
+  FAULT_429_RATE: ${FAULT_429_RATE:-0}
+  FAULT_500_RATE: ${FAULT_500_RATE:-0}
+  FAULT_DUPLICATE_RATE: ${FAULT_DUPLICATE_RATE:-0}
+  FAULT_MISSING_FIELD_RATE: ${FAULT_MISSING_FIELD_RATE:-0}
+  FAULT_RENAME_FIELD: ${FAULT_RENAME_FIELD:-}
+
+services:
+  postgres:
+    profiles: [core]
+    image: postgres:16.13
+    mem_limit: 768m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=50
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      MOCKS_APP_PASSWORD: ${MOCKS_APP_PASSWORD:?set MOCKS_APP_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:55434:5432"
+    volumes:
+      - ${DATA_ROOT:?set DATA_ROOT in .env}/postgres:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      # TCP check: during first-run init the server listens on the socket only,
+      # so this stays unhealthy until init.sh has finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  mock-users:
+    <<: *mock-service
+    build: ./mock-services
+    # Rebuild (layer cache) on every `up`, never pull; the other mocks reuse this image.
+    pull_policy: build
+    environment:
+      <<: *mock-env
+      SERVICE: users
+    ports:
+      - "127.0.0.1:58101:8000"
+
+  mock-subscriptions:
+    <<: *mock-service
+    environment:
+      <<: *mock-env
+      SERVICE: subscriptions
+    ports:
+      - "127.0.0.1:58102:8000"
+
+  mock-payments:
+    <<: *mock-service
+    environment:
+      <<: *mock-env
+      SERVICE: payments
+    ports:
+      - "127.0.0.1:58103:8000"
+
+  mock-product-events:
+    <<: *mock-service
+    environment:
+      <<: *mock-env
+      SERVICE: product_events
+    ports:
+      - "127.0.0.1:58104:8000"
+
+  simulator:
+    profiles: [core]
+    build: ./simulator
+    # Rebuild (layer cache) on every `up` so code changes are picked up.
+    pull_policy: build
+    mem_limit: 256m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MOCKS_DSN: postgresql://mocks_app:${MOCKS_APP_PASSWORD:?set MOCKS_APP_PASSWORD in .env}@postgres:5432/mocks
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SIM_PLANS_CSV: /plans/plans.csv
+      SIM_SEED: ${SIM_SEED:-42}
+      SIM_HISTORY_MONTHS: ${SIM_HISTORY_MONTHS:-24}
+      SIM_SIGNUPS_FIRST_MONTH: ${SIM_SIGNUPS_FIRST_MONTH:-520}
+      SIM_SIGNUP_GROWTH: ${SIM_SIGNUP_GROWTH:-0.03}
+      SIM_SUBSCRIBE_RATE: ${SIM_SUBSCRIBE_RATE:-0.70}
+      SIM_PLAN_MIX: ${SIM_PLAN_MIX:-starter:0.45,pro:0.35,business:0.15,enterprise:0.05}
+      SIM_ANNUAL_SHARE: ${SIM_ANNUAL_SHARE:-0.25}
+      SIM_CANCEL_RATE: ${SIM_CANCEL_RATE:-0.03}
+      SIM_RESUBSCRIBE_RATE: ${SIM_RESUBSCRIBE_RATE:-0.10}
+      SIM_PLAN_CHANGE_RATE: ${SIM_PLAN_CHANGE_RATE:-0.02}
+      SIM_PAYMENT_SUCCESS_RATE: ${SIM_PAYMENT_SUCCESS_RATE:-0.92}
+      SIM_PAYMENT_DELAY_RATE: ${SIM_PAYMENT_DELAY_RATE:-0.05}
+      SIM_REFUND_RATE: ${SIM_REFUND_RATE:-0.02}
+      SIM_PARTIAL_REFUND_SHARE: ${SIM_PARTIAL_REFUND_SHARE:-0.30}
+      SIM_EVENT_DAYS: ${SIM_EVENT_DAYS:-90}
+      SIM_EVENT_DELAY_RATE: ${SIM_EVENT_DELAY_RATE:-0.02}
+    volumes:
+      - ./dbt/seeds/plans.csv:/plans/plans.csv:ro

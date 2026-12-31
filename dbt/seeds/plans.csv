@@ -1,0 +1,5 @@
+plan_id,plan_name,monthly_price,annual_price
+starter,Starter,19.00,190.00
+pro,Pro,49.00,490.00
+business,Business,99.00,990.00
+enterprise,Enterprise,199.00,1990.00

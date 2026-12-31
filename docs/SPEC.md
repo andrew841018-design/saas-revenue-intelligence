@@ -68,6 +68,7 @@
 | `SIM_SEED` | `42` | simulator | 亂數種子 |
 | `SIM_HISTORY_MONTHS` | `24` | simulator | 歷史月數 |
 | `SIM_*` 其餘 | 見 §6.3 | simulator | 業務參數 |
+| `SIM_PLANS_CSV` | `dbt/seeds/plans.csv` | simulator | 方案價目檔；compose 內固定為 `/plans/plans.csv`（唯讀掛載同一份 seed），不放 `.env` |
 | `FAULT_*` | 見 §5.4 | mock services | 故障注入機率，預設全 0 |
 | `LOG_LEVEL` | `INFO` | 全部 Python | |
 | `NEXT_PUBLIC_DATA_MODE` | `live` | frontend | `live` 或 `snapshot` |
@@ -76,7 +77,7 @@
 
 ## 3. Postgres：database、帳號、權限 〔設計〕
 
-一個 Postgres 容器，初始化腳本 `infrastructure/docker/postgres/init.sql` 只做兩件事：建 database、建帳號（dbt 不能建帳號）。**授權不寫在這裡**（warehouse 的授權全在 dbt，§8.1）。
+一個 Postgres 容器，初始化腳本 `infrastructure/docker/postgres/init.sh`（shell，才能從環境變數讀密碼；用 psql 變數帶入，不寫進 log）只做兩件事：建 database、建帳號（dbt 不能建帳號）。**授權不寫在這裡**（warehouse 的授權全在 dbt，§8.1）。
 
 | database | 擁有者 | 內容 |
 |---|---|---|
@@ -95,7 +96,7 @@
 
 ---
 
-## 4. `mocks` database（上游系統） 〔設計〕
+## 4. `mocks` database（上游系統） 〔已實作：simulator/simulator/ddl.sql〕
 
 simulator 啟動時以 `CREATE SCHEMA/TABLE IF NOT EXISTS` 建立（檔案 `simulator/simulator/ddl.sql`）。mocks 是模擬的外部系統，不屬於我們的 migration 範圍。
 
@@ -183,9 +184,9 @@ simulator 啟動時以 `CREATE SCHEMA/TABLE IF NOT EXISTS` 建立（檔案 `simu
 
 ---
 
-## 5. Mock services API 〔設計〕
+## 5. Mock services API 〔已實作：mock-services/〕
 
-一份程式（`mock-services/`），4 個容器；環境變數 `SERVICE` 決定提供哪組端點。只讀 `mocks` database。
+一份程式（`mock-services/`），4 個容器；環境變數 `SERVICE` 決定提供哪組端點，`MOCKS_DSN` 指定資料庫（兩者由 compose 設定，不放 `.env`）。只讀 `mocks` database（連線設為唯讀交易）。5 個資料端點共用一個處理器，差別只在 `mock_services/resources.py` 的對照表；表名、欄位名只從對照表來，查詢值一律參數化。
 
 ### 5.1 端點
 
@@ -202,18 +203,22 @@ simulator 啟動時以 `CREATE SCHEMA/TABLE IF NOT EXISTS` 建立（檔案 `simu
 
 | 參數 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `since` | ISO 8601 | 無（從頭） | 增量欄位 `>= since` |
-| `until` | ISO 8601 | 無（到最新） | 增量欄位 `< until` |
-| `cursor` | 字串 | 無 | 上一頁回傳的 `next_cursor`；不透明字串（內容為 base64 的 `增量欄位值|id`） |
+| `since` | ISO 8601，須帶時區（`Z` 或 `+08:00`） | 無（從頭） | 增量欄位 `>= since` |
+| `until` | 同上 | 無（到最新） | 增量欄位 `< until` |
+| `cursor` | 字串 | 無 | 上一頁回傳的 `next_cursor`；不透明字串（URL-safe base64 的 `<UTC 時間，6 位小數>Z|<id>`；id 須符合 `[a-z]+_[0-9]+`） |
 | `limit` | int 1–1000 | 500 | 每頁筆數 |
 
-排序固定為 `(增量欄位, id)` 遞增。
+排序固定為 `(增量欄位, id)` 遞增；翻頁條件 `(增量欄位, id) > (cursor 值)`，同一時間戳多筆也不漏不重。
+
+參數錯誤（沒帶時區、只有日期、純數字、超出範圍、cursor 格式錯）一律 `422`，回應 FastAPI 的 `{"detail": …}`。參數驗證在故障注入之前。
 
 ### 5.3 回應
 
 ```json
 {"data": [ {…一列，欄位＝§4 的表欄位…} ], "next_cursor": "…或 null"}
 ```
+
+時間戳一律 UTC、6 位小數、結尾 `Z`（例如 `2026-01-01T00:00:00.000000Z`），讓 bronze 的 `payload_hash` 穩定；日期 `YYYY-MM-DD`；金額為 JSON 數字。
 
 `GET /health` → `200 {"status":"ok"}`；連不到資料庫回 `503 {"status":"error"}`。
 
@@ -228,31 +233,44 @@ simulator 啟動時以 `CREATE SCHEMA/TABLE IF NOT EXISTS` 建立（檔案 `simu
 | `FAULT_MISSING_FIELD_RATE` | 0–1，每筆 | 隨機拿掉一個必要欄位（§7.4） |
 | `FAULT_RENAME_FIELD` | `舊名:新名` 或空 | 所有回應把該欄位改名（模擬上游 schema 變更） |
 
+規則：
+- 只作用在資料端點，不影響 `/health`（否則 compose healthcheck 會跳動）。
+- 每次請求依序擲：逾時 → 429 → 500；逾時後仍可能再回 429／500。
+- 每筆依序：缺欄位 → 重複 → 改名；所以重複的那筆和原本相同。開重複時一頁最多 2 × `limit` 筆。
+- `next_cursor` 用資料庫原始列計算，缺欄位或改名不影響翻頁。
+- `/subscriptions` 不進 pipeline（§7.4 沒列），缺欄位從它的 NOT NULL 欄位挑。
+- 變數值不合法時服務啟動即失敗。
+
 ---
 
-## 6. Simulator（資料生成器） 〔設計〕
+## 6. Simulator（資料生成器） 〔已實作：simulator/〕
 
 ### 6.1 指令（`python -m simulator <command>`）
 
 | 指令 | 作用 |
 |---|---|
 | `init` | 建 mocks 的 schema 與表（§4，可重複執行） |
-| `history` | 從 `SIM_HISTORY_MONTHS` 個月前逐日模擬到今天；表內已有資料就拒絕執行（避免重複） |
-| `live` | 每 60 秒把模擬推進到「現在」；容器的預設指令＝`init && history（若空）&& live` |
+| `history [--end <ISO 時間>]` | 從 `--end`（預設現在）往前 `SIM_HISTORY_MONTHS` 個月的 UTC 午夜開始，逐小時模擬到最後一個完整小時；表內已有資料就拒絕執行（避免重複） |
+| `live` | 每 60 秒從資料表重建狀態，把每個已結束的小時模擬完（資料最多落後現在 1 小時） |
+| （不帶指令） | 容器預設：`init` → 表空才 `history` → `live`（寫在 Python 裡，因為 shell 的 `&&` 在重啟時會被 history 的拒絕擋住） |
 | `correct-payment --payment-id <id> --amount <金額>` | 修改一筆過去的付款金額並更新 `updated_at`（Historical Correction 演練） |
-| `e2e-scenario` | 立刻建立 1 個使用者 → 訂閱 → 成功扣款，印出（log）建立的 id；E2E 測試用 |
+| `e2e-scenario` | 立刻建立 1 個使用者 → 訂閱 → 成功扣款，log 建立的 id；E2E 測試用 |
+
+同時只能有一個寫入者：所有寫入指令都拿 Postgres advisory lock `6020001`。`history` 拿不到就拒絕；`live` 拿不到就記 warning、下一輪再試；`e2e-scenario`、`correct-payment` 會等。`correct-payment` 的金額若會讓已退款超過原扣款就拒絕。
 
 ### 6.2 可重現
 
-- 每個模擬日的亂數產生器以 `hash(SIM_SEED, 日期)` 初始化；同 seed、同日期範圍 → 逐筆相同。
-- `live` 模式每天的亂數也由日期決定，所以重跑同一天不會產生不同結果；進度＝各表最新的時間，不另存狀態。
+- 以**小時**為單位模擬，`history` 與 `live` 用同一個函式，所以兩種模式產生的業務資料逐筆相同（測試：`history(A..C)` ＝ `history(A..B)` 再接多輪 `live`）。
+- 當下這一小時內決定並完成的事，用 `(SIM_SEED, 小時起點)` 的亂數；之後才發生的事或固定特徵（訂閱延遲、重新訂閱、取消時間、pending 處理時間、退款、活躍度、15% 下降、付款方式）用 `(SIM_SEED, 用途, 實體 id)` 的亂數，重建狀態時重算。產品事件用獨立的亂數流。
+- 進度＝各表由 tick 寫入的時間（`users.created_at`、`subscription_events.received_at`、`payments.created_at`／`processed_at`、`product_events.received_at`），不用 `updated_at`（會被 `correct-payment` 改）；不另存狀態表。
+- 產品事件的 90 天窗口與 30 天下降期以每次執行的結束時間計算，所以兩種模式的產品事件不保證逐筆相同。
 
 ### 6.3 業務參數（`SIM_*`，括號內為預設）
 
 | 參數 | 預設 | 規則 |
 |---|---|---|
-| `SIM_SIGNUPS_FIRST_MONTH` | 300 | 第一個月註冊數 |
-| `SIM_SIGNUP_GROWTH` | 0.03 | 每月註冊數成長率（24 個月約 10,300 人，≥ 規格 10,000） |
+| `SIM_SIGNUPS_FIRST_MONTH` | 520 | 第一個月註冊數（300 時訂閱只有約 7,400，不到規格 12,000） |
+| `SIM_SIGNUP_GROWTH` | 0.03 | 每月註冊數成長率（24 個月實測：users 18,230、subscriptions 12,890、payments 98,611、product_events 約 190 萬；Andrew 2026-12-31 決定產品事件維持這個量） |
 | `SIM_SUBSCRIBE_RATE` | 0.70 | 註冊後 14 天內訂閱的機率 |
 | `SIM_PLAN_MIX` | `starter:0.45,pro:0.35,business:0.15,enterprise:0.05` | 首次訂閱方案分布 |
 | `SIM_ANNUAL_SHARE` | 0.25 | 選年繳的比例 |
@@ -267,7 +285,7 @@ simulator 啟動時以 `CREATE SCHEMA/TABLE IF NOT EXISTS` 建立（檔案 `simu
 | `SIM_EVENT_DELAY_RATE` | 0.02 | 事件晚 1–5 天才被上游收到的比例 |
 | 活躍度 | — | 付費中客戶每週 1–7 次 session（每人固定一個基準值），每次 2–6 個事件；約 15% 客戶在最近 30 天活躍度減半（讓「活躍度下降」有資料） |
 
-### 6.4 每日模擬規則（順序固定）
+### 6.4 每小時模擬規則（順序固定）
 
 1. 新註冊：產生 users。
 2. 新訂閱：符合條件的使用者建立 subscription＋`created` 事件＋首次扣款。
@@ -281,6 +299,15 @@ simulator 啟動時以 `CREATE SCHEMA/TABLE IF NOT EXISTS` 建立（檔案 `simu
 7. 產品事件（只在最近 `SIM_EVENT_DAYS` 天）。
 
 扣款金額：月繳 = `plans.monthly_price`；年繳 = `plans.annual_price`（`dbt/seeds/plans.csv`，與 dbt 同一份）。
+
+實作時定下的細節：
+- 首次扣款一定成功；`SIM_PAYMENT_SUCCESS_RATE` 用在續約扣款與重試。
+- 只有成功的扣款會先 `pending`，到期一定變 `succeeded`；訂閱在扣款當下就推進週期。
+- 「最多 3 次」＝續約扣款失敗後再重試 3 次，第 3 次重試失敗才 `canceled`；恢復時從原週期結束日往後推進。
+- 方案變更是往上或往下一級；已在最高或最低一級時改成切換月繳／年繳。有變更時扣款晚 `plan_changed` 事件 1 秒，`effective_at` 不重複。
+- 週期固定錨在開始日（1/31 → 2/28 → 3/31；2028 年 2/29）。
+- 延遲的產品事件在「收到的那個小時」寫入，`event_timestamp` 往前 1–5 天；不會寫入未來時間。
+- `live` 中 15% 下降的客戶會一直維持減半。
 
 ---
 
@@ -687,7 +714,7 @@ Grafana：`infrastructure/monitoring/grafana/` 下 provisioning（Prometheus 資
 
 | 服務 | profile | 映像 | 主機連接埠（127.0.0.1） | 記憶體上限 | volume（`DATA_ROOT` 下） |
 |---|---|---|---|---|---|
-| `postgres` | core | postgres | 55432 | 768m | `postgres/` |
+| `postgres` | core | postgres | 55434 | 768m | `postgres/` |
 | `minio` | core | minio | 59000（API）、59001（console） | 256m | `minio/` |
 | `mock-users` | core | 本專案 mock-services | 58101 | 128m | — |
 | `mock-subscriptions` | core | 同上 | 58102 | 128m | — |
@@ -701,7 +728,9 @@ Grafana：`infrastructure/monitoring/grafana/` 下 provisioning（Prometheus 資
 | `grafana` | monitoring | grafana-oss | 53001 | 256m | `grafana/` |
 | `postgres-exporter` | monitoring | postgres_exporter | — | 64m | — |
 
-容器內連接埠：postgres 5432、mock 皆 8000、backend 8000、frontend 3000、airflow 8080。每個服務都有 healthcheck；`depends_on` 用 `condition: service_healthy`。
+容器內連接埠：postgres 5432、mock 皆 8000、backend 8000、frontend 3000、airflow 8080。postgres 主機埠用 55434，因為 55432 被本機 YouBike 的 Postgres 長期占用。4 個 mock 共用一個映像 `saas-mock-services:dev`（由 `mock-users` build，其餘 `pull_policy: never`）。
+
+Postgres 低記憶體設定（compose `command` 的 `-c` 參數）：`shared_buffers=128MB`、`effective_cache_size=256MB`、`work_mem=8MB`、`maintenance_work_mem=64MB`、`max_connections=50`。每個服務都有 healthcheck；`depends_on` 用 `condition: service_healthy`。
 
 ### 13.2 外接硬碟（`/Volumes/WD_BLACK/saas-revenue-intelligence/`）
 
@@ -718,7 +747,8 @@ Grafana：`infrastructure/monitoring/grafana/` 下 provisioning（Prometheus 資
 | 目標 | 作用 |
 |---|---|
 | `check-drive` | 外接硬碟已掛載且剩餘空間 ≥ 20 GB，否則停止並說明 |
-| `up` / `down` | `check-drive` 後啟動／停止（`PROFILES` 變數選 profile，預設 `core`） |
+| `up` / `down` | `up`：`check-drive` 後啟動（`PROFILES` 變數選 profile，預設 `core`）；`down`：停止全部 profile |
+| `stats` | `docker stats --no-stream` 列出本專案容器的記憶體用量與上限 |
 | `demo` | `up` 全部 profile → 等 simulator 完成 history → 觸發一次 `revenue_pipeline` |
 | `snapshot` | 匯出 §11.3 的資料並 build 單一 HTML 到 `snapshots/` 與 `docs/demo/` |
 | `offline-bundle` | build 全部映像並 `docker save` 到 `offline-bundle/` |
@@ -759,10 +789,12 @@ PR 改到下列任一路徑，而 `docs/SPEC.md` 沒有改動 → 失敗：
 | 檔案（預計） | 層 | 驗證 |
 |---|---|---|
 | `simulator/tests/test_state_machine.py` | unit | 狀態轉換、寬限期重試、預約取消、退款上限 |
-| `simulator/tests/test_reproducible.py` | unit | 同 seed 同範圍逐筆相同 |
-| `simulator/tests/test_volumes.py` | integration | 24 個月資料量 ≥ 規格初始目標；外鍵完整 |
+| `simulator/tests/test_reproducible.py` | integration | 同 seed 同範圍逐筆相同；history 接 live ＝ 一次 history；重建狀態＝記憶體狀態；鎖與重跑 |
+| `simulator/tests/test_volumes.py` | integration | 24 個月資料量 ≥ 規格初始目標；外鍵與 18 條商業不變式 |
 | `mock-services/tests/test_pagination.py` | integration | cursor 分頁不漏不重；`since`／`until` 邊界 |
 | `mock-services/tests/test_faults.py` | unit | 各 `FAULT_*` 的效果 |
+| `mock-services/tests/test_cursor.py` | unit | 時間參數與 cursor 的解析、拒絕不合法與注入字串、輸出格式 |
+| `mock-services/tests/test_app.py` | unit | 422 參數驗證、各 SERVICE 只掛自己的端點、`/health` 503、請求層故障 |
 | `ingestion/tests/test_extract.py` | integration | 寫 MinIO 與 bronze；重跑筆數不變；缺 id 的列 `source_id` 為 null |
 | `ingestion/tests/test_window.py` | unit | 時間窗計算（第一次、正常、失敗後） |
 | `dbt` 測試 | data | §8.6 |
@@ -779,3 +811,4 @@ PR 改到下列任一路徑，而 `docs/SPEC.md` 沒有改動 → 失敗：
 |---|---|---|
 | 2026-12-31 | v0.1 | 初版，依 DESIGN v0.2（最小可行原則；`mart_churn_analysis` 併入 `mart_monthly_revenue`） |
 | 2026-12-31 | v0.1.1 | 記憶體解法定案（上限、profile、壓低 Airflow 與 Postgres）；`make up` 不檢查其他專案的容器 |
+| 2026-12-31 | v0.2（階段 2） | postgres 主機埠 55432→55434（與 YouBike 衝突）；`init.sql`→`init.sh`；新增 `SIM_PLANS_CSV`、`make stats`；Postgres 低記憶體設定寫明；§5 已實作：時間參數須帶時區、cursor 格式、時間戳 6 位小數、故障注入的順序與範圍；§4、§6 已實作：以小時為單位模擬、advisory lock、`SIM_SIGNUPS_FIRST_MONTH` 300→520、§6.4 實作細節 |
