@@ -1,0 +1,31 @@
+# Tool configuration for the whole repo (no installable package here).
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["simulator", "mock-services"]
+
+[tool.ruff.lint]
+# T20 forbids print(); use logging (project rule, SPEC §1).
+select = ["E", "F", "I", "B", "UP", "T20"]
+
+[tool.mypy]
+# Run once per project folder (see Makefile `lint`), so `simulator`, `mock_services`
+# and each folder's `tests` resolve from that folder.
+python_version = "3.12"
+disallow_untyped_defs = true
+warn_unused_ignores = true
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["tests.*", "conftest"]
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+testpaths = ["simulator/tests", "mock-services/tests"]
+pythonpath = ["simulator", "mock-services"]
+# importlib mode: both projects have a `tests` folder; avoids module-name clashes.
+addopts = ["--import-mode=importlib", "--strict-markers"]
+markers = [
+    "integration: needs the compose Postgres (TEST_ADMIN_DSN)",
+]
